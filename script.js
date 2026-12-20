@@ -1,11 +1,3 @@
-const SUPABASE_URL = "https://drmhmtjhubswubvlkqvq.supabase.co";
-const SUPABASE_KEY = "sb_publishable_xCMcL-qx6NDx7UWW1Dbvmw_j0pk29nP";
-
-const attendanceInProgress = new Set();
-// =============================
-// BASIC NAVIGATION
-// =============================
-
 function teacherLogin() {
     window.location.href = "teacher.html";
 }
@@ -16,6 +8,7 @@ function studentLogin() {
 
 
 function loginTeacher() {
+
     const teacherName =
         document.getElementById("teacherName").value.trim();
 
@@ -23,15 +16,38 @@ function loginTeacher() {
         document.getElementById("teacherPassword").value.trim();
 
     if (teacherName === "" || teacherPassword === "") {
+
         alert("Please enter your username and password.");
+
         return;
     }
 
-    const teacherId = teacherName.toLowerCase();
-
-    localStorage.setItem("currentTeacher", teacherId);
-
     window.location.href = "teacher-dashboard.html";
+}
+
+
+function createSession() {
+
+    const session = {
+        sessionId: "SESSION-" + Date.now(),
+        createdAt: Date.now(),
+        status: "Active"
+    };
+
+    // Create a fresh session
+    localStorage.setItem(
+        "attendanceSession",
+        JSON.stringify(session)
+    );
+
+    // Clear attendance records from previous session
+    localStorage.removeItem("attendanceRecords");
+
+    window.location.href = "qr-session.html";
+}
+
+function viewAttendance() {
+    window.location.href = "attendance.html";
 }
 
 function goHome() {
@@ -39,54 +55,21 @@ function goHome() {
 }
 
 
-// =============================
-// CREATE SESSION
-// =============================
+// -----------------------------
+// END ATTENDANCE SESSION
+// -----------------------------
 
-
-function createSession() {
-    const teacherId = localStorage.getItem("currentTeacher");
-
-    if (!teacherId) {
-        alert("Please log in first.");
-        window.location.href = "index.html";
-        return;
-    }
-
-    const sessionId = "SESSION-" + Date.now();
-
-    const session = {
-        sessionId: sessionId,
-        createdAt: Date.now(),
-        status: "Active",
-        teacherId: teacherId
-    };
-
-    localStorage.setItem(
-        "attendanceSession_" + teacherId,
-        JSON.stringify(session)
-    );
-
-    localStorage.setItem(
-        "attendanceSession",
-        JSON.stringify(session)
-    );
-
-    window.location.href = "qr-session.html";
-}
-
-
-
-// =============================
-// VIEW ATTENDANCE
-// =============================
-
-function viewAttendance() {
+function endSession() {
 
     const session =
         JSON.parse(
-            localStorage.getItem("attendanceSession")
+            localStorage.getItem(
+                "attendanceSession"
+            )
         );
+
+
+    // Check if session exists
 
     if (!session) {
 
@@ -97,160 +80,138 @@ function viewAttendance() {
         return;
     }
 
-    window.location.href =
-        "attendance.html?session=" +
-        encodeURIComponent(
-            session.sessionId
-        );
-}
 
-
-// =============================
-// END SESSION
-// =============================
-
-
-function endSession() {
-
-    const teacherId =
-        localStorage.getItem("currentTeacher");
-
-    if (!teacherId) {
-        alert("Please log in first.");
-        return;
-    }
-
-    const sessionKey =
-        "attendanceSession_" + teacherId;
-
-    const sessionData =
-        localStorage.getItem(sessionKey);
-
-    const session = sessionData
-        ? JSON.parse(sessionData)
-        : null;
-
-    if (!session) {
-        alert("No attendance session found.");
-        return;
-    }
+    // Check if already ended
 
     if (session.status === "Ended") {
+
         alert(
             "This attendance session has already ended."
         );
+
         return;
     }
+
+
+    // End the session
 
     session.status = "Ended";
 
     localStorage.setItem(
-        sessionKey,
+        "attendanceSession",
         JSON.stringify(session)
     );
+
 
     alert(
         "Attendance session ended successfully."
     );
 
-    const status =
+
+    // Refresh dashboard information
+
+    if (
         document.getElementById(
             "dashboardSessionStatus"
-        );
+        )
+    ) {
 
-    if (status) {
-        status.textContent = "Ended";
+        document.getElementById(
+            "dashboardSessionStatus"
+        ).textContent =
+            "Ended";
+
     }
+
 }
 
 
 
-// =============================
-// GENERATE QR
-// =============================
-
+// -----------------------------
+// QR CODE GENERATION
+// -----------------------------
 
 function generateQR() {
 
     const qrContainer =
         document.getElementById("qrcode");
 
-    if (!qrContainer) {
-        return;
-    }
-
     qrContainer.innerHTML = "";
 
-    const teacherId =
-        localStorage.getItem("currentTeacher");
-
-    if (!teacherId) {
-        qrContainer.innerHTML =
-            "<p>Please log in first.</p>";
-        return;
-    }
-
-    const sessionData =
-        localStorage.getItem(
-            "attendanceSession_" + teacherId
+    const session =
+        JSON.parse(
+            localStorage.getItem("attendanceSession")
         );
 
-    const session = sessionData
-        ? JSON.parse(sessionData)
-        : null;
+    if (!session) {
 
-    if (!session || !session.sessionId) {
         qrContainer.innerHTML =
             "<p>No attendance session found.</p>";
+
         return;
     }
 
-    if (session.status !== "Active") {
-        qrContainer.innerHTML =
-            "<p>This attendance session has ended.</p>";
-        return;
-    }
-
-    const qrTimestamp = Date.now();
-
+    // Laptop IP address
     const studentURL =
-        "https://nibhathaman.github.io/AttendX/student.html" +
-        "?session=" +
-        encodeURIComponent(session.sessionId) +
-        "&time=" +
-        qrTimestamp;
+        "http://192.168.29.159:5500/student.html?session=" +
+        session.sessionId;
 
-    new QRCode(
-        qrContainer,
-        {
-            text: studentURL,
-            width: 200,
-            height: 200
+    new QRCode(qrContainer, {
+
+        text: studentURL,
+
+        width: 200,
+
+        height: 200
+
+    });
+}
+
+// -----------------------------
+// QR COUNTDOWN
+// -----------------------------
+
+if (document.getElementById("timer")) {
+
+    let timeLeft = 30;
+
+    setInterval(function() {
+
+        timeLeft--;
+
+        document.getElementById("timer").textContent =
+            "QR changes in " +
+            timeLeft +
+            " seconds";
+
+        if (timeLeft === 0) {
+
+            timeLeft = 30;
+
         }
-    );
+
+    }, 1000);
+
 }
 
 
-// =============================
+// -----------------------------
 // STUDENT LOGIN
-// =============================
+// -----------------------------
 
 async function loginStudent() {
 
     const name =
-        document.getElementById(
-            "studentName"
-        ).value.trim();
+        document.getElementById("studentName").value.trim();
 
     const rollNumber =
-        document.getElementById(
-            "studentRoll"
-        ).value.trim();
+        document.getElementById("studentRoll").value.trim();
 
     const password =
-        document.getElementById(
-            "studentPassword"
-        ).value.trim();
+        document.getElementById("studentPassword").value.trim();
+
+
+    // Check empty fields
 
     if (
         name === "" ||
@@ -265,6 +226,9 @@ async function loginStudent() {
         return;
     }
 
+
+    // Get session ID from QR URL
+
     const urlParams =
         new URLSearchParams(
             window.location.search
@@ -273,10 +237,8 @@ async function loginStudent() {
     const sessionId =
         urlParams.get("session");
 
-    const qrTimestamp =
-        Number(
-            urlParams.get("time")
-        );
+
+    // Check if session exists
 
     if (!sessionId) {
 
@@ -287,24 +249,16 @@ async function loginStudent() {
         return;
     }
 
-    if (
-        !qrTimestamp ||
-        Date.now() - qrTimestamp > 30000
-    ) {
 
-        alert(
-            "This QR has expired. Please scan the latest QR."
-        );
-
-        return;
-    }
+    // Check if a student account is already locked
 
     const lockedStudent =
         JSON.parse(
-            localStorage.getItem(
-                "lockedStudent"
-            )
+            localStorage.getItem("lockedStudent")
         );
+
+
+    // If account is already locked
 
     if (lockedStudent) {
 
@@ -320,51 +274,38 @@ async function loginStudent() {
             return;
         }
 
-    } else {
+    }
+
+
+    // First-time registration
+
+    else {
 
         const studentData = {
+
             name: name,
+
             rollNumber: rollNumber,
+
             password: password
+
         };
+
 
         localStorage.setItem(
             "lockedStudent",
             JSON.stringify(studentData)
         );
 
-    }
-
-    const alreadyMarked =
-        await checkAttendanceAlreadyMarked(
-            rollNumber,
-            sessionId
-        );
-
-    if (alreadyMarked) {
 
         alert(
-            "Attendance already marked for this session."
+            "Your student account has been successfully linked to this device."
         );
 
-        return;
     }
 
-    const saved =
-        await saveAttendanceToSupabase(
-            name,
-            rollNumber,
-            sessionId
-        );
 
-    if (!saved) {
-
-        alert(
-            "Attendance could not be saved. Please try again."
-        );
-
-        return;
-    }
+    // Save current student details
 
     localStorage.setItem(
         "studentName",
@@ -376,311 +317,388 @@ async function loginStudent() {
         rollNumber
     );
 
-    window.location.href =
-        "attendance-success.html";
-}
+
+    // Get attendance records
+
+    let attendanceRecords =
+        JSON.parse(
+            localStorage.getItem(
+                "attendanceRecords"
+            )
+        ) || [];
 
 
-// =============================
-// SAVE ATTENDANCE
-// =============================
+    // Check duplicate attendance
 
-
-async function saveAttendanceToSupabase(name, rollNumber, sessionId) {
-    const lockKey = `${sessionId}::${rollNumber}`;
-
-    // Stop overlapping submissions for this student/session
-    if (attendanceInProgress.has(lockKey)) {
-        console.log("Attendance submission already in progress.");
-        return false;
-    }
-
-    attendanceInProgress.add(lockKey);
-
-    try {
-        // Check whether attendance already exists
-        const alreadyMarked = await checkAttendanceAlreadyMarked(
-            rollNumber,
-            sessionId
+    const alreadyMarked =
+        attendanceRecords.some(
+            record =>
+                record.rollNumber === rollNumber &&
+                record.sessionId === sessionId
         );
 
-        if (alreadyMarked) {
-            console.log("Attendance already exists.");
-            return false;
-        }
 
-        const attendanceData = {
-            name: name,
-            roll_number: rollNumber,
-            status: "Present",
-            session_id: sessionId,
-            attendance_time: new Date().toLocaleString()
-        };
+    if (alreadyMarked) {
+
+        alert(
+            "Attendance already marked for this session."
+        );
+
+        return;
+    }
+
+
+    // Create attendance record
+
+    const attendanceRecord = {
+
+        name: name,
+
+        rollNumber: rollNumber,
+
+        status: "Present",
+
+        sessionId: sessionId,
+
+        qrData:
+            window.location.href,
+
+        time:
+            new Date().toLocaleString()
+
+    };
+
+
+    // Save attendance
+
+    // Save attendance to Render backend
+
+    try {
 
         const response = await fetch(
-            SUPABASE_URL + "/rest/v1/attendance",
+            "https://attendx-qnv2.onrender.com/api/attendance",
             {
                 method: "POST",
+
                 headers: {
-                    "Content-Type": "application/json",
-                    "apikey": SUPABASE_KEY,
-                    "Authorization": "Bearer " + SUPABASE_KEY,
-                    "Prefer": "return=minimal"
+                    "Content-Type": "application/json"
                 },
-                body: JSON.stringify(attendanceData)
+
+                body: JSON.stringify({
+                    name: name,
+                    roll_number: rollNumber,
+                    session_id: sessionId,
+                    attendance_time: new Date().toISOString()
+                })
             }
         );
 
-        if (!response.ok) {
-            console.error(
-                "Supabase Error:",
-                await response.text()
-            );
-            return false;
-        }
-
-        console.log("Attendance saved successfully.");
-        return true;
-
-    } catch (error) {
-        console.error("Supabase connection error:", error);
-        return false;
-
-    } finally {
-        // Always release the lock
-        attendanceInProgress.delete(lockKey);
-    }
-}
-
-// =============================
-// CHECK DUPLICATE
-// =============================
-
-async function checkAttendanceAlreadyMarked(
-    rollNumber,
-    sessionId
-) {
-
-    try {
-
-        const url =
-            SUPABASE_URL +
-            "/rest/v1/attendance" +
-            "?select=id" +
-            "&roll_number=eq." +
-            encodeURIComponent(rollNumber) +
-            "&session_id=eq." +
-            encodeURIComponent(sessionId);
-
-        const response =
-            await fetch(
-                url,
-                {
-                    method: "GET",
-
-                    headers: {
-                        "apikey":
-                            SUPABASE_KEY,
-
-                        "Authorization":
-                            "Bearer " +
-                            SUPABASE_KEY
-                    }
-                }
-            );
+        const result = await response.json();
 
         if (!response.ok) {
-            return false;
+            alert(result.message || "Attendance could not be marked.");
+            return;
         }
 
-        const data =
-            await response.json();
+        // Save locally after backend success
 
-        return data.length > 0;
+        attendanceRecords.push(attendanceRecord);
+
+        localStorage.setItem(
+            "attendanceRecords",
+            JSON.stringify(attendanceRecords)
+        );
+
+        window.location.href = "attendance-success.html";
 
     } catch (error) {
 
-        console.error(error);
+        console.error("Attendance error:", error);
 
-        return false;
+        alert("Server connection failed. Please try again.");
+
     }
+
 }
+  
 
-
-// =============================
-// QR FUNCTIONS
-// =============================
+// -----------------------------
+// GET SESSION ID FROM QR
+// -----------------------------
 
 function getSessionIdFromQR(decodedText) {
 
-    try {
+    const parts =
+        decodedText.split("-");
 
-        const url =
-            new URL(decodedText);
-
-        return url.searchParams.get(
-            "session"
-        );
-
-    } catch (error) {
-
-        console.error(
-            "Invalid QR:",
-            error
-        );
-
-        return null;
-    }
+    return parts
+        .slice(0, 2)
+        .join("-");
 }
+
+
+// -----------------------------
+// GET QR TIMESTAMP
+// -----------------------------
 
 function getQRTimestamp(decodedText) {
 
-    try {
+    const parts =
+        decodedText.split("-");
 
-        const url =
-            new URL(decodedText);
-
-        return Number(
-            url.searchParams.get("time")
-        );
-
-    } catch (error) {
-
-        return null;
-    }
+    return Number(
+        parts[2]
+    );
 }
+
+
+// -----------------------------
+// CHECK QR EXPIRY
+// -----------------------------
 
 function isQRExpired(decodedText) {
 
-    const timestamp =
+    const qrTimestamp =
         getQRTimestamp(decodedText);
 
-    if (!timestamp) {
+    if (!qrTimestamp) {
+
         return true;
+
     }
 
-    return (
-        Date.now() - timestamp
-    ) > 30000;
+    const currentTime =
+        Date.now();
+
+    const difference =
+        currentTime - qrTimestamp;
+
+    return difference > 30000;
 }
 
 
-// =============================
-// CAMERA SCANNER
-// =============================
-
-
-let attendanceScanProcessing = false;
+// -----------------------------
+// CAMERA QR SCANNER
+// -----------------------------
 
 function startScanner() {
-    const scanner = new Html5Qrcode("reader");
+
+    const scanner =
+        new Html5Qrcode("reader");
 
     scanner.start(
+
         { facingMode: "environment" },
+
         {
             fps: 10,
             qrbox: 250
         },
 
-        async (decodedText) => {
-            if (attendanceScanProcessing) {
-                return;
-            }
+        (decodedText) => {
 
-            attendanceScanProcessing = true;
+            scanner.stop();
 
-            try {
-                await scanner.stop();
-            } catch (error) {
-                console.error("Scanner stop error:", error);
-            }
 
-            try {
-                const lockedStudent = JSON.parse(
+            const lockedStudent =
+                JSON.parse(
                     localStorage.getItem("lockedStudent")
                 );
 
-                if (!lockedStudent) {
-                    alert("No student account is linked to this device.");
-                    return;
-                }
+            if (!lockedStudent) {
 
-                const sessionId = getSessionIdFromQR(decodedText);
-
-                if (!sessionId) {
-                    alert("Invalid attendance QR code.");
-                    return;
-                }
-
-                if (isQRExpired(decodedText)) {
-                    alert("This QR has expired. Please scan the latest QR.");
-                    return;
-                }
-
-                const alreadyMarked =
-                    await checkAttendanceAlreadyMarked(
-                        lockedStudent.rollNumber,
-                        sessionId
-                    );
-
-                if (alreadyMarked) {
-                    alert("Attendance already marked for this session.");
-                    return;
-                }
-
-                const saved = await saveAttendanceToSupabase(
-                    lockedStudent.name,
-                    lockedStudent.rollNumber,
-                    sessionId
+                alert(
+                    "No student account is linked to this device."
                 );
 
-                if (!saved) {
-                    alert("Attendance could not be saved. Please try again.");
-                    return;
-                }
-
-                localStorage.setItem(
-                    "studentName",
-                    lockedStudent.name
-                );
-
-                localStorage.setItem(
-                    "studentRoll",
-                    lockedStudent.rollNumber
-                );
-
-                window.location.href = "attendance-success.html";
-
-            } catch (error) {
-                console.error("Attendance processing error:", error);
-                alert("An error occurred while processing attendance.");
-            } finally {
-                attendanceScanProcessing = false;
+                return;
             }
+
+            const name =
+                lockedStudent.name;
+
+            const rollNumber =
+                lockedStudent.rollNumber;
+            
+            const currentSession =
+                JSON.parse(
+                    localStorage.getItem(
+                        "attendanceSession"
+                    )
+                );
+
+
+            // Check if session exists
+
+            if (!currentSession) {
+
+                alert(
+                    "No active attendance session found."
+                );
+
+                return;
+            }
+
+
+            // Check if session is still active
+
+            if (currentSession.status !== "Active") {
+
+                alert(
+                    "This attendance session has ended."
+                );
+
+                return;
+            }
+
+
+            // Get session ID from scanned QR
+
+            const scannedSessionId =
+                getSessionIdFromQR(
+                    decodedText
+                );
+
+
+            // Check session ID
+
+            if (
+                scannedSessionId !==
+                currentSession.sessionId
+            ) {
+
+                alert(
+                    "This QR does not belong to the active attendance session."
+                );
+
+                return;
+            }
+
+
+            // Check QR expiry
+
+            if (
+                isQRExpired(decodedText)
+            ) {
+
+                alert(
+                    "This QR has expired. Please scan the latest QR."
+                );
+
+                return;
+            }
+
+
+            // Get existing attendance records
+
+            let attendanceRecords =
+                JSON.parse(
+                    localStorage.getItem(
+                        "attendanceRecords"
+                    )
+                ) || [];
+
+
+            // Check duplicate attendance
+
+            const alreadyMarked =
+                attendanceRecords.some(
+                    record =>
+                        record.rollNumber ===
+                            rollNumber &&
+                        record.sessionId ===
+                            scannedSessionId
+                );
+
+
+            if (alreadyMarked) {
+
+                alert(
+                    "Attendance already marked for this session."
+                );
+
+                return;
+            }
+
+
+            // Create attendance record
+
+            const attendanceRecord = {
+
+                name: name,
+
+                rollNumber: rollNumber,
+
+                status: "Present",
+
+                sessionId:
+                    scannedSessionId,
+
+                qrData:
+                    decodedText,
+
+                time:
+                    new Date().toLocaleString()
+
+            };
+
+
+            // Save attendance
+
+            attendanceRecords.push(
+                attendanceRecord
+            );
+
+            localStorage.setItem(
+                "attendanceRecords",
+                JSON.stringify(
+                    attendanceRecords
+                )
+            );
+
+
+            // Attendance successful
+
+            window.location.href =
+                "attendance-success.html";
+
         },
 
-        () => {}
+        (errorMessage) => {
+
+            // Scanner continues searching
+
+        }
+
     );
+
 }
 
-if (document.getElementById("reader")) {
+
+// Start camera scanner
+
+if (
+    document.getElementById("reader")
+) {
+
     startScanner();
+
 }
 
 
-// =============================
-// IMAGE QR SCANNER
-// =============================
+// -----------------------------
+// QR IMAGE SCANNING
+// -----------------------------
 
-async function scanQRImage() {
+function scanQRImage() {
 
     const fileInput =
         document.getElementById(
             "qrImage"
         );
 
+
     if (
-        !fileInput ||
         fileInput.files.length === 0
     ) {
 
@@ -691,209 +709,575 @@ async function scanQRImage() {
         return;
     }
 
+
     const scanner =
         new Html5Qrcode("reader");
+
 
     scanner.scanFile(
         fileInput.files[0],
         true
     )
-    .then(
-        async (decodedText) => {
 
-            const lockedStudent =
-                JSON.parse(
-                    localStorage.getItem(
-                        "lockedStudent"
-                    )
-                );
+    .then(decodedText => {
 
-            if (!lockedStudent) {
-
-                alert(
-                    "No student account is linked to this device."
-                );
-
-                scanner.clear();
-
-                return;
-            }
-
-            const sessionId =
-                getSessionIdFromQR(
-                    decodedText
-                );
-
-            if (!sessionId) {
-
-                alert(
-                    "Invalid attendance QR code."
-                );
-
-                scanner.clear();
-
-                return;
-            }
-
-            if (
-                isQRExpired(
-                    decodedText
-                )
-            ) {
-
-                alert(
-                    "This QR has expired. Please scan the latest QR."
-                );
-
-                scanner.clear();
-
-                return;
-            }
-
-            const alreadyMarked =
-                await checkAttendanceAlreadyMarked(
-                    lockedStudent.rollNumber,
-                    sessionId
-                );
-
-            if (alreadyMarked) {
-
-                alert(
-                    "Attendance already marked for this session."
-                );
-
-                scanner.clear();
-
-                return;
-            }
-
-            const saved =
-                await saveAttendanceToSupabase(
-                    lockedStudent.name,
-                    lockedStudent.rollNumber,
-                    sessionId
-                );
-
-            if (!saved) {
-
-                alert(
-                    "Attendance could not be saved. Please try again."
-                );
-
-                scanner.clear();
-
-                return;
-            }
-
-            scanner.clear();
-
-            localStorage.setItem(
-                "studentName",
-                lockedStudent.name
+        const lockedStudent =
+            JSON.parse(
+                localStorage.getItem("lockedStudent")
             );
 
-            localStorage.setItem(
-                "studentRoll",
-                lockedStudent.rollNumber
-            );
-
-            window.location.href =
-                "attendance-success.html";
-        }
-    )
-    .catch(
-        error => {
-
-            console.error(error);
+        if (!lockedStudent) {
 
             alert(
-                "QR could not be detected. Try a clearer screenshot."
+                "No student account is linked to this device."
             );
 
             scanner.clear();
+
+            return;
         }
-    );
+
+        const name =
+            lockedStudent.name;
+
+        const rollNumber =
+            lockedStudent.rollNumber;
+
+        const currentSession =
+            JSON.parse(
+                localStorage.getItem(
+                    "attendanceSession"
+                )
+            );
+
+
+        // Check if session exists
+
+        if (!currentSession) {
+
+            alert(
+                "No active attendance session found."
+            );
+
+            scanner.clear();
+
+            return;
+        }
+
+
+        // Check if session is still active
+
+        if (currentSession.status !== "Active") {
+
+            alert(
+                "This attendance session has ended."
+            );
+
+            scanner.clear();
+
+            return;
+        }
+
+
+        // Get session ID from QR
+
+        const scannedSessionId =
+            getSessionIdFromQR(
+                decodedText
+            );
+
+
+        // Check session ID
+
+        if (
+            scannedSessionId !==
+            currentSession.sessionId
+        ) {
+
+            alert(
+                "This QR does not belong to the active attendance session."
+            );
+
+            scanner.clear();
+
+            return;
+        }
+
+
+        // Check QR expiry
+
+        if (
+            isQRExpired(decodedText)
+        ) {
+
+            alert(
+                "This QR has expired. Please scan the latest QR."
+            );
+
+            scanner.clear();
+
+            return;
+        }
+
+
+        // Get attendance records
+
+        let attendanceRecords =
+            JSON.parse(
+                localStorage.getItem(
+                    "attendanceRecords"
+                )
+            ) || [];
+
+
+        // Check duplicate attendance
+
+        const alreadyMarked =
+            attendanceRecords.some(
+                record =>
+                    record.rollNumber ===
+                        rollNumber &&
+                    record.sessionId ===
+                        scannedSessionId
+            );
+
+
+        if (alreadyMarked) {
+
+            alert(
+                "Attendance already marked for this session."
+            );
+
+            scanner.clear();
+
+            return;
+        }
+
+
+        // Create attendance record
+
+        const attendanceRecord = {
+
+            name: name,
+
+            rollNumber: rollNumber,
+
+            status: "Present",
+
+            sessionId:
+                scannedSessionId,
+
+            qrData:
+                decodedText,
+
+            time:
+                new Date().toLocaleString()
+
+        };
+
+
+        // Save attendance
+
+        attendanceRecords.push(
+            attendanceRecord
+        );
+
+        localStorage.setItem(
+            "attendanceRecords",
+            JSON.stringify(
+                attendanceRecords
+            )
+        );
+
+
+        scanner.clear();
+
+
+        // Attendance successful
+
+        window.location.href =
+            "attendance-success.html";
+
+    })
+
+    .catch(error => {
+
+        alert(
+            "QR could not be detected. Try a clearer screenshot."
+        );
+
+        scanner.clear();
+
+    });
+
 }
 
 
-// =============================
-// DASHBOARD
-// =============================
-
-
-if (document.getElementById("dashboardSessionId")) {
-    const teacherId = localStorage.getItem("currentTeacher");
-
-    const sessionKey = teacherId
-        ? "attendanceSession_" + teacherId
-        : null;
-
-    const sessionData = sessionKey
-        ? localStorage.getItem(sessionKey)
-        : null;
-
-    const session = sessionData
-        ? JSON.parse(sessionData)
-        : null;
-
-    const sessionIdElement =
-        document.getElementById("dashboardSessionId");
-
-    const sessionStatusElement =
-        document.getElementById("dashboardSessionStatus");
-
-    const totalPresentElement =
-        document.getElementById("dashboardTotalPresent");
-
-    if (session && session.sessionId) {
-        sessionIdElement.textContent = session.sessionId;
-        sessionStatusElement.textContent = session.status;
-    } else {
-        sessionIdElement.textContent = "No session";
-        sessionStatusElement.textContent = "Inactive";
-
-        if (totalPresentElement) {
-            totalPresentElement.textContent = "0";
-        }
-    }
-}
-
-
-
-// =============================
-// QR COUNTDOWN
-// =============================
+// -----------------------------
+// -----------------------------
+// ATTENDANCE RECORDS
+// -----------------------------
 
 if (
-    document.getElementById("timer")
+    document.getElementById("attendanceList")
 ) {
 
-    let timeLeft = 30;
+    const attendanceRecords =
+        JSON.parse(
+            localStorage.getItem(
+                "attendanceRecords"
+            )
+        ) || [];
+
+
+    const currentSession =
+        JSON.parse(
+            localStorage.getItem(
+                "attendanceSession"
+            )
+        );
+
+
+    const attendanceList =
+        document.getElementById(
+            "attendanceList"
+        );
+
+
+    // Check if a session exists
+
+    if (!currentSession) {
+
+        attendanceList.innerHTML =
+            "<p>No attendance session found.</p>";
+
+    }
+
+    else {
+
+        // Get current session ID
+
+        const currentSessionId =
+            currentSession.sessionId;
+
+
+        // Get only records for current session
+
+        const sessionRecords =
+            attendanceRecords.filter(
+                record =>
+                    record.sessionId ===
+                    currentSessionId
+            );
+
+
+        // Check if there are no records
+
+        if (
+            sessionRecords.length === 0
+        ) {
+
+            attendanceList.innerHTML =
+                "<p>No attendance records for this session yet.</p>";
+
+        }
+
+        else {
+
+            let table = `
+
+                <table>
+
+                    <tr>
+
+                        <th>Name</th>
+
+                        <th>Roll Number</th>
+
+                        <th>Status</th>
+
+                        <th>Time</th>
+
+                    </tr>
+
+            `;
+
+
+            sessionRecords.forEach(
+                record => {
+
+                    table += `
+
+                        <tr>
+
+                            <td>
+                                ${record.name}
+                            </td>
+
+                            <td>
+                                ${record.rollNumber}
+                            </td>
+
+                            <td>
+                                ${record.status}
+                            </td>
+
+                            <td>
+                                ${record.time}
+                            </td>
+
+                        </tr>
+
+                    `;
+
+                }
+            );
+
+
+            table += "</table>";
+
+
+            attendanceList.innerHTML =
+                table;
+
+        }
+
+    }
+
+}
+
+// -----------------------------
+// SESSION INFORMATION
+// -----------------------------
+
+if (
+    document.getElementById("sessionId")
+) {
+
+    const currentSession =
+        JSON.parse(
+            localStorage.getItem(
+                "attendanceSession"
+            )
+        );
+
+
+    const attendanceRecords =
+        JSON.parse(
+            localStorage.getItem(
+                "attendanceRecords"
+            )
+        ) || [];
+
+
+    if (currentSession) {
+
+        document.getElementById(
+            "sessionId"
+        ).textContent =
+            currentSession.sessionId;
+
+
+        document.getElementById(
+            "sessionStatus"
+        ).textContent =
+            currentSession.status;
+
+    }
+
+    else {
+
+        document.getElementById(
+            "sessionId"
+        ).textContent =
+            "No active session";
+
+
+        document.getElementById(
+            "sessionStatus"
+        ).textContent =
+            "Inactive";
+
+    }
+
+
+    const currentSessionId =
+        currentSession
+            ? currentSession.sessionId
+            : null;
+
+
+    const sessionRecords =
+        attendanceRecords.filter(
+            record =>
+                record.sessionId ===
+                currentSessionId
+        );
+
 
     document.getElementById(
-        "timer"
+        "totalPresent"
     ).textContent =
-        "QR changes in " +
-        timeLeft +
-        " seconds";
+        sessionRecords.length;
 
-    setInterval(
-        function() {
+}
 
-            timeLeft--;
+// -----------------------------
+// DOWNLOAD ATTENDANCE REPORT
+// -----------------------------
 
-            if (timeLeft < 0) {
-                timeLeft = 30;
+function downloadAttendanceReport() {
+
+    const currentSession =
+        JSON.parse(
+            localStorage.getItem("attendanceSession")
+        );
+
+    const attendanceRecords =
+        JSON.parse(
+            localStorage.getItem("attendanceRecords")
+        ) || [];
+
+
+    if (!currentSession) {
+
+        alert("No attendance session found.");
+
+        return;
+    }
+
+
+    const sessionRecords =
+        attendanceRecords.filter(
+            record =>
+                record.sessionId ===
+                currentSession.sessionId
+        );
+
+
+    if (sessionRecords.length === 0) {
+
+        alert(
+            "No attendance records available for this session."
+        );
+
+        return;
+    }
+
+
+    // Create CSV content
+
+    let csv =
+        "Name,Roll Number,Status,Session ID,Time\n";
+
+
+    sessionRecords.forEach(record => {
+
+        csv +=
+            record.name + "," +
+            record.rollNumber + "," +
+            record.status + "," +
+            record.sessionId + "," +
+            record.time + "\n";
+
+    });
+
+
+    // Create file
+
+    const blob =
+        new Blob(
+            [csv],
+            {
+                type: "text/csv;charset=utf-8;"
             }
+        );
 
-            document.getElementById(
-                "timer"
-            ).textContent =
-                "QR changes in " +
-                timeLeft +
-                " seconds";
 
-        },
-        1000
-    );
+    // Create download link
+
+    const url =
+        URL.createObjectURL(blob);
+
+
+    const link =
+        document.createElement("a");
+
+
+    link.href = url;
+
+    link.download =
+        "AttendX_Attendance_Report.csv";
+
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    document.body.removeChild(link);
+
+
+    // Clean up
+
+    URL.revokeObjectURL(url);
+
+}
+
+// -----------------------------
+// TEACHER DASHBOARD INFORMATION
+// -----------------------------
+
+if (document.getElementById("dashboardSessionId")) {
+
+    const currentSession =
+        JSON.parse(
+            localStorage.getItem("attendanceSession")
+        );
+
+    const attendanceRecords =
+        JSON.parse(
+            localStorage.getItem("attendanceRecords")
+        ) || [];
+
+    if (currentSession) {
+
+        document.getElementById(
+            "dashboardSessionId"
+        ).textContent =
+            currentSession.sessionId;
+
+        document.getElementById(
+            "dashboardSessionStatus"
+        ).textContent =
+            currentSession.status;
+
+        const sessionRecords =
+            attendanceRecords.filter(
+                record =>
+                    record.sessionId ===
+                    currentSession.sessionId
+            );
+
+        document.getElementById(
+            "dashboardTotalPresent"
+        ).textContent =
+            sessionRecords.length;
+
+    } else {
+
+        document.getElementById(
+            "dashboardSessionId"
+        ).textContent =
+            "No session";
+
+        document.getElementById(
+            "dashboardSessionStatus"
+        ).textContent =
+            "Inactive";
+
+        document.getElementById(
+            "dashboardTotalPresent"
+        ).textContent =
+            "0";
+    }
 }
