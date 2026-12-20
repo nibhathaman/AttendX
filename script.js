@@ -153,9 +153,9 @@ function generateQR() {
 
     // Laptop IP address
     const studentURL =
-        "http://192.168.29.159:5500/student.html?session=" +
-        session.sessionId;
-
+    "https://nibhathaman.github.io/AttendX/student.html?session=" +
+    session.sessionId;
+    
     new QRCode(qrContainer, {
 
         text: studentURL,
