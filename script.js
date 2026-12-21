@@ -915,300 +915,182 @@ function scanQRImage() {
 
 // -----------------------------
 // -----------------------------
-// ATTENDANCE RECORDS
+
+
+// -----------------------------
+// ATTENDANCE FROM SUPABASE
 // -----------------------------
 
-if (
-    document.getElementById("attendanceList")
-) {
+let currentAttendanceRecords = [];
 
-    const attendanceRecords =
-        JSON.parse(
-            localStorage.getItem(
-                "attendanceRecords"
-            )
-        ) || [];
+async function loadAttendanceFromBackend() {
 
-
-    const currentSession =
-        JSON.parse(
-            localStorage.getItem(
-                "attendanceSession"
-            )
-        );
-
+    const currentSession = JSON.parse(
+        localStorage.getItem("attendanceSession")
+    );
 
     const attendanceList =
-        document.getElementById(
-            "attendanceList"
-        );
-
-
-    // Check if a session exists
+        document.getElementById("attendanceList");
 
     if (!currentSession) {
-
-        attendanceList.innerHTML =
-            "<p>No attendance session found.</p>";
-
+        if (attendanceList) {
+            attendanceList.innerHTML =
+                "<p>No attendance session found.</p>";
+        }
+        return;
     }
 
-    else {
+    // Show session information
+    const sessionIdElement =
+        document.getElementById("sessionId");
 
-        // Get current session ID
+    const sessionStatusElement =
+        document.getElementById("sessionStatus");
 
-        const currentSessionId =
-            currentSession.sessionId;
+    const dashboardId =
+        document.getElementById("dashboardSessionId");
 
+    const dashboardStatus =
+        document.getElementById("dashboardSessionStatus");
 
-        // Get only records for current session
+    if (sessionIdElement)
+        sessionIdElement.textContent = currentSession.sessionId;
 
-        const sessionRecords =
-            attendanceRecords.filter(
-                record =>
-                    record.sessionId ===
-                    currentSessionId
-            );
+    if (sessionStatusElement)
+        sessionStatusElement.textContent = currentSession.status;
 
+    if (dashboardId)
+        dashboardId.textContent = currentSession.sessionId;
 
-        // Check if there are no records
+    if (dashboardStatus)
+        dashboardStatus.textContent = currentSession.status;
 
-        if (
-            sessionRecords.length === 0
-        ) {
+    try {
 
-            attendanceList.innerHTML =
-                "<p>No attendance records for this session yet.</p>";
+        const response = await fetch(
+            "https://attendx-qnv2.onrender.com/api/attendance?session_id=" +
+            encodeURIComponent(currentSession.sessionId)
+        );
 
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error("Failed to fetch attendance");
         }
 
-        else {
+        currentAttendanceRecords = result.data || [];
 
-            let table = `
+        const total = currentAttendanceRecords.length;
 
-                <table>
+        const totalElement =
+            document.getElementById("totalPresent");
 
-                    <tr>
+        const dashboardTotal =
+            document.getElementById("dashboardTotalPresent");
 
-                        <th>Name</th>
+        if (totalElement)
+            totalElement.textContent = total;
 
-                        <th>Roll Number</th>
+        if (dashboardTotal)
+            dashboardTotal.textContent = total;
 
-                        <th>Status</th>
+        // Display attendance table
 
-                        <th>Time</th>
+        if (attendanceList) {
 
-                    </tr>
+            if (total === 0) {
 
-            `;
+                attendanceList.innerHTML =
+                    "<p>No attendance records for this session yet.</p>";
 
+            } else {
 
-            sessionRecords.forEach(
-                record => {
+                let table = `
+                    <table>
+                        <tr>
+                            <th>Name</th>
+                            <th>Roll Number</th>
+                            <th>Status</th>
+                            <th>Time</th>
+                        </tr>
+                `;
+
+                currentAttendanceRecords.forEach(record => {
 
                     table += `
-
                         <tr>
-
-                            <td>
-                                ${record.name}
-                            </td>
-
-                            <td>
-                                ${record.rollNumber}
-                            </td>
-
-                            <td>
-                                ${record.status}
-                            </td>
-
-                            <td>
-                                ${record.time}
-                            </td>
-
+                            <td>${record.name}</td>
+                            <td>${record.roll_number}</td>
+                            <td>${record.status}</td>
+                            <td>${new Date(record.attendance_time).toLocaleString()}</td>
                         </tr>
-
                     `;
 
-                }
-            );
+                });
 
+                table += "</table>";
 
-            table += "</table>";
-
-
-            attendanceList.innerHTML =
-                table;
-
+                attendanceList.innerHTML = table;
+            }
         }
 
-    }
+    } catch (error) {
 
+        console.error("Attendance fetch error:", error);
+
+        if (attendanceList) {
+            attendanceList.innerHTML =
+                "<p>Unable to load attendance. Please refresh.</p>";
+        }
+    }
 }
 
-// -----------------------------
-// SESSION INFORMATION
-// -----------------------------
 
-if (
-    document.getElementById("sessionId")
-) {
+// Load attendance when teacher page opens
+loadAttendanceFromBackend();
 
-    const currentSession =
-        JSON.parse(
-            localStorage.getItem(
-                "attendanceSession"
-            )
-        );
-
-
-    const attendanceRecords =
-        JSON.parse(
-            localStorage.getItem(
-                "attendanceRecords"
-            )
-        ) || [];
-
-
-    if (currentSession) {
-
-        document.getElementById(
-            "sessionId"
-        ).textContent =
-            currentSession.sessionId;
-
-
-        document.getElementById(
-            "sessionStatus"
-        ).textContent =
-            currentSession.status;
-
-    }
-
-    else {
-
-        document.getElementById(
-            "sessionId"
-        ).textContent =
-            "No active session";
-
-
-        document.getElementById(
-            "sessionStatus"
-        ).textContent =
-            "Inactive";
-
-    }
-
-
-    const currentSessionId =
-        currentSession
-            ? currentSession.sessionId
-            : null;
-
-
-    const sessionRecords =
-        attendanceRecords.filter(
-            record =>
-                record.sessionId ===
-                currentSessionId
-        );
-
-
-    document.getElementById(
-        "totalPresent"
-    ).textContent =
-        sessionRecords.length;
-
-}
 
 // -----------------------------
 // DOWNLOAD ATTENDANCE REPORT
 // -----------------------------
 
-function downloadAttendanceReport() {
+async function downloadAttendanceReport() {
 
-    const currentSession =
-        JSON.parse(
-            localStorage.getItem("attendanceSession")
-        );
+    await loadAttendanceFromBackend();
 
-    const attendanceRecords =
-        JSON.parse(
-            localStorage.getItem("attendanceRecords")
-        ) || [];
-
-
-    if (!currentSession) {
-
-        alert("No attendance session found.");
-
+    if (currentAttendanceRecords.length === 0) {
+        alert("No attendance records available for this session.");
         return;
     }
-
-
-    const sessionRecords =
-        attendanceRecords.filter(
-            record =>
-                record.sessionId ===
-                currentSession.sessionId
-        );
-
-
-    if (sessionRecords.length === 0) {
-
-        alert(
-            "No attendance records available for this session."
-        );
-
-        return;
-    }
-
-
-    // Create CSV content
 
     let csv =
         "Name,Roll Number,Status,Session ID,Time\n";
 
+    currentAttendanceRecords.forEach(record => {
 
-    sessionRecords.forEach(record => {
-
-        csv +=
-            record.name + "," +
-            record.rollNumber + "," +
-            record.status + "," +
-            record.sessionId + "," +
-            record.time + "\n";
+        csv += [
+            record.name,
+            record.roll_number,
+            record.status,
+            record.session_id,
+            record.attendance_time
+        ].map(value =>
+            '"' + String(value ?? "").replace(/"/g, '""') + '"'
+        ).join(",") + "\n";
 
     });
 
+    const blob = new Blob(
+        [csv],
+        { type: "text/csv;charset=utf-8;" }
+    );
 
-    // Create file
+    const url = URL.createObjectURL(blob);
 
-    const blob =
-        new Blob(
-            [csv],
-            {
-                type: "text/csv;charset=utf-8;"
-            }
-        );
-
-
-    // Create download link
-
-    const url =
-        URL.createObjectURL(blob);
-
-
-    const link =
-        document.createElement("a");
-
+    const link = document.createElement("a");
 
     link.href = url;
-
-    link.download =
-        "AttendX_Attendance_Report.csv";
-
+    link.download = "AttendX_Attendance_Report.csv";
 
     document.body.appendChild(link);
 
@@ -1216,68 +1098,5 @@ function downloadAttendanceReport() {
 
     document.body.removeChild(link);
 
-
-    // Clean up
-
     URL.revokeObjectURL(url);
-
-}
-
-// -----------------------------
-// TEACHER DASHBOARD INFORMATION
-// -----------------------------
-
-if (document.getElementById("dashboardSessionId")) {
-
-    const currentSession =
-        JSON.parse(
-            localStorage.getItem("attendanceSession")
-        );
-
-    const attendanceRecords =
-        JSON.parse(
-            localStorage.getItem("attendanceRecords")
-        ) || [];
-
-    if (currentSession) {
-
-        document.getElementById(
-            "dashboardSessionId"
-        ).textContent =
-            currentSession.sessionId;
-
-        document.getElementById(
-            "dashboardSessionStatus"
-        ).textContent =
-            currentSession.status;
-
-        const sessionRecords =
-            attendanceRecords.filter(
-                record =>
-                    record.sessionId ===
-                    currentSession.sessionId
-            );
-
-        document.getElementById(
-            "dashboardTotalPresent"
-        ).textContent =
-            sessionRecords.length;
-
-    } else {
-
-        document.getElementById(
-            "dashboardSessionId"
-        ).textContent =
-            "No session";
-
-        document.getElementById(
-            "dashboardSessionStatus"
-        ).textContent =
-            "Inactive";
-
-        document.getElementById(
-            "dashboardTotalPresent"
-        ).textContent =
-            "0";
-    }
 }

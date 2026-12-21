@@ -102,6 +102,51 @@ app.post("/api/attendance", async (req, res) => {
     }
 });
 
+
+ // Fetch attendance records for teacher dashboard
+app.get("/api/attendance", async (req, res) => {
+    try {
+        const { session_id } = req.query;
+
+        if (!session_id) {
+            return res.status(400).json({
+                success: false,
+                message: "Session ID is required"
+            });
+        }
+
+        const { data, error } = await supabase
+            .from("attendance")
+            .select("*")
+            .eq("session_id", session_id)
+            .order("attendance_time", {
+                ascending: true
+            });
+
+        if (error) {
+            console.error("Fetch error:", error.message);
+
+            return res.status(500).json({
+                success: false,
+                message: "Could not fetch attendance"
+            });
+        }
+
+        res.json({
+            success: true,
+            data: data || []
+        });
+
+    } catch (err) {
+        console.error(err);
+
+        res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+});
+
 app.listen(PORT, "0.0.0.0", () => {
     console.log(`AttendX server running on port ${PORT}`);
 });
